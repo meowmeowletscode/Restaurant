@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from './api'
 
-function money(n) {
-  return `RM ${Number(n).toFixed(2)}`
-}
-
-export default function MenuAdmin({ onBack }) {
+export default function MenuAdmin() {
+  const navigate = useNavigate()
   const [categories, setCategories] = useState([])
   const [items, setItems] = useState([])
   const [error, setError] = useState('')
@@ -103,7 +101,7 @@ export default function MenuAdmin({ onBack }) {
     <div className="app">
       <div className="header">
         <div>
-          <button className="secondary" onClick={onBack}>← Back to POS</button>
+          <button className="secondary" onClick={() => navigate('/')}>← Back to POS</button>
           <h1 style={{ display: 'inline', marginLeft: '1rem' }}>Menu Setup</h1>
         </div>
         <span className="muted">Manage food, drinks & prices</span>

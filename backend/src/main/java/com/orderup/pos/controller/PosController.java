@@ -72,6 +72,16 @@ public class PosController {
         return orderService.addItems(orderId, items);
     }
 
+    @PostMapping("/orders/{orderId}/items/{itemId}/quantity")
+    public ResponseEntity<OrderDto> updateItemQuantity(
+            @PathVariable Long orderId,
+            @PathVariable Long itemId,
+            @Valid @RequestBody UpdateOrderItemRequest request
+    ) {
+        OrderDto result = orderService.updateItemQuantity(orderId, itemId, request.quantity());
+        return result == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(result);
+    }
+
     @DeleteMapping("/orders/{orderId}/items/{itemId}")
     public ResponseEntity<OrderDto> removeItem(@PathVariable Long orderId, @PathVariable Long itemId) {
         OrderDto result = orderService.removeItem(orderId, itemId);
@@ -84,7 +94,7 @@ public class PosController {
         return ResponseEntity.noContent().build();
     }
 
-    @PatchMapping("/orders/{orderId}/status")
+    @PostMapping("/orders/{orderId}/status")
     public OrderDto updateStatus(@PathVariable Long orderId, @RequestBody Map<String, String> body) {
         OrderStatus status = OrderStatus.valueOf(body.get("status"));
         return orderService.updateStatus(orderId, status);

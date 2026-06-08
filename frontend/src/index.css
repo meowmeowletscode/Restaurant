@@ -37,7 +37,12 @@ input, textarea, select {
 .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 @media (max-width: 768px) { .layout { grid-template-columns: 1fr; } }
 .menu-item { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid #eee; }
-.order-line { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; }
+.order-line { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid #f0f0f0; }
+.order-line-left { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; }
+.order-line-right { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.qty-controls { display: flex; align-items: center; gap: 0.35rem; }
+.qty-btn { padding: 0.25rem 0.55rem; min-width: 2rem; }
+.qty-value { min-width: 1.5rem; text-align: center; font-weight: 600; }
 .totals { margin-top: 1rem; border-top: 1px solid #ddd; padding-top: 0.75rem; }
 .ai-box { margin-top: 1rem; background: #eff6ff; padding: 1rem; border-radius: 12px; }
 .error { color: #b91c1c; margin-top: 0.5rem; }

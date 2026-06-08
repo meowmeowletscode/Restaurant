@@ -18,9 +18,11 @@ export const api = {
   openOrder: (tableId) => request(`/tables/${tableId}/orders`, { method: 'POST' }),
   getOrder: (orderId) => request(`/orders/${orderId}`),
   addItems: (orderId, items) => request(`/orders/${orderId}/items`, { method: 'POST', body: JSON.stringify(items) }),
+  updateItemQty: (orderId, itemId, quantity) =>
+    request(`/orders/${orderId}/items/${itemId}/quantity`, { method: 'POST', body: JSON.stringify({ quantity }) }),
   removeItem: (orderId, itemId) => request(`/orders/${orderId}/items/${itemId}`, { method: 'DELETE' }),
   cancelOrder: (orderId) => request(`/orders/${orderId}`, { method: 'DELETE' }),
-  updateStatus: (orderId, status) => request(`/orders/${orderId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  updateStatus: (orderId, status) => request(`/orders/${orderId}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
   pay: (orderId, body) => request(`/orders/${orderId}/payments`, { method: 'POST', body: JSON.stringify(body) }),
   parseOrder: (tableId, freeText) => request('/ai/parse-order', { method: 'POST', body: JSON.stringify({ tableId, freeText }) }),
   adminCategories: () => request('/admin/categories'),

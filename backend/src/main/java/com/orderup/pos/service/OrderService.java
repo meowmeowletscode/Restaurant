@@ -72,13 +72,17 @@ public class OrderService {
                 throw new BadRequestException("Menu item unavailable: " + menuItem.getName());
             }
 
-            OrderItem item = OrderItem.builder()
-                    .order(order)
-                    .menuItem(menuItem)
-                    .quantity(req.quantity())
-                    .notes(req.notes())
-                    .build();
-            order.getItems().add(item);
+            OrderItem existing = findMatchingLine(order, menuItem.getId(), req.notes());
+            if (existing != null) {
+                existing.setQuantity(existing.getQuantity() + req.quantity());
+            } else {
+                order.getItems().add(OrderItem.builder()
+                        .order(order)
+                        .menuItem(menuItem)
+                        .quantity(req.quantity())
+                        .notes(req.notes())
+                        .build());
+            }
         }
 
         order.setUpdatedAt(Instant.now());
@@ -91,6 +95,24 @@ public class OrderService {
         order.setStatus(status);
         order.setUpdatedAt(Instant.now());
 
+        syncTableStatus(order);
+        return billCalculator.toDto(order);
+    }
+
+    public OrderDto updateItemQuantity(Long orderId, Long itemId, int quantity) {
+        if (quantity < 1) {
+            return removeItem(orderId, itemId);
+        }
+        Order order = findOrderWithDetails(orderId);
+        ensureModifiable(order);
+
+        OrderItem item = order.getItems().stream()
+                .filter(i -> i.getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Order item not found: " + itemId));
+
+        item.setQuantity(quantity);
+        order.setUpdatedAt(Instant.now());
         syncTableStatus(order);
         return billCalculator.toDto(order);
     }
@@ -146,5 +168,18 @@ public class OrderService {
         if (order.getStatus() == OrderStatus.PAID) {
             throw new BadRequestException("Cannot modify a paid order");
         }
+    }
+
+    private OrderItem findMatchingLine(Order order, Long menuItemId, String notes) {
+        return order.getItems().stream()
+                .filter(i -> i.getMenuItem().getId().equals(menuItemId) && notesEqual(i.getNotes(), notes))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private boolean notesEqual(String a, String b) {
+        String left = a == null || a.isBlank() ? "" : a.trim();
+        String right = b == null || b.isBlank() ? "" : b.trim();
+        return left.equalsIgnoreCase(right);
     }
 }

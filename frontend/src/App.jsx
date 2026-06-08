@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Routes, Route, useNavigate, useParams, Navigate } from 'react-router-dom'
 import { api } from './api'
 import MenuAdmin from './MenuAdmin.jsx'
 
@@ -6,9 +7,45 @@ function money(n) {
   return `RM ${Number(n).toFixed(2)}`
 }
 
-export default function App() {
-  const [view, setView] = useState('tables')
+function TablesPage() {
+  const navigate = useNavigate()
   const [tables, setTables] = useState([])
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api.tables().then(setTables).catch(e => setError(e.message))
+  }, [])
+
+  return (
+    <div className="app">
+      <div className="header">
+        <h1>OrderUp POS</h1>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+          <span className="muted">Smart café point of sale</span>
+          <button className="secondary" onClick={() => navigate('/menu-setup')}>Menu Setup</button>
+        </div>
+      </div>
+      {error && <p className="error">{error}</p>}
+      <div className="grid">
+        {tables.map(t => (
+          <div
+            key={t.id}
+            className={`card table-card ${t.status.toLowerCase()}`}
+            onClick={() => navigate(`/tables/${t.id}`)}
+          >
+            <h3>Table {t.tableNumber}</h3>
+            <p>{t.status}</p>
+            {t.activeOrderId && <p className="muted">Order #{t.activeOrderId}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function OrderPage() {
+  const { tableId } = useParams()
+  const navigate = useNavigate()
   const [menu, setMenu] = useState([])
   const [selectedTable, setSelectedTable] = useState(null)
   const [order, setOrder] = useState(null)
@@ -18,19 +55,36 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [payMethod, setPayMethod] = useState('CARD')
   const [splitCount, setSplitCount] = useState(1)
+  const [pageLoading, setPageLoading] = useState(true)
 
-  const refreshTables = async () => {
-    setTables(await api.tables())
-  }
-
-  const refreshMenu = async () => {
-    setMenu(await api.menu())
-  }
+  const refreshTables = () => api.tables()
 
   useEffect(() => {
-    refreshTables()
-    refreshMenu()
-  }, [])
+    const load = async () => {
+      setPageLoading(true)
+      setError('')
+      try {
+        const [list, menuItems] = await Promise.all([api.tables(), api.menu()])
+        setMenu(menuItems)
+        const table = list.find(t => String(t.id) === String(tableId))
+        if (!table) {
+          navigate('/', { replace: true })
+          return
+        }
+        setSelectedTable(table)
+        if (table.activeOrderId) {
+          setOrder(await api.getOrder(table.activeOrderId))
+        } else {
+          setOrder(null)
+        }
+      } catch (e) {
+        setError(e.message)
+      } finally {
+        setPageLoading(false)
+      }
+    }
+    load()
+  }, [tableId, navigate])
 
   const ensureOrder = async () => {
     if (order?.id) return order
@@ -39,35 +93,15 @@ export default function App() {
     return created
   }
 
-  const openTable = async (table) => {
-    setError('')
-    setSelectedTable(table)
-    setParsed(null)
-    try {
-      if (table.activeOrderId) {
-        setOrder(await api.getOrder(table.activeOrderId))
-      } else {
-        setOrder(null)
-      }
-      setView('order')
-    } catch (e) {
-      setError(e.message)
-    }
-  }
-
   const goBackToTables = async () => {
     try {
       if (order?.id && (!order.items || order.items.length === 0)) {
         await api.cancelOrder(order.id)
       }
     } catch {
-      // ignore — order may already be gone
+      // ignore
     }
-    setOrder(null)
-    setSelectedTable(null)
-    setParsed(null)
-    setView('tables')
-    await refreshTables()
+    navigate('/')
   }
 
   const addMenuItem = async (item) => {
@@ -84,10 +118,22 @@ export default function App() {
   const removeLine = async (itemId) => {
     try {
       const updated = await api.removeItem(order.id, itemId)
-      if (!updated) {
-        setOrder(null)
+      setOrder(updated || null)
+      await refreshTables()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  const changeQty = async (itemId, delta) => {
+    const line = order?.items?.find(i => i.id === itemId)
+    if (!line) return
+    const newQty = line.quantity + delta
+    try {
+      if (newQty < 1) {
+        setOrder((await api.removeItem(order.id, itemId)) || null)
       } else {
-        setOrder(updated)
+        setOrder(await api.updateItemQty(order.id, itemId, newQty))
       }
       await refreshTables()
     } catch (e) {
@@ -109,8 +155,7 @@ export default function App() {
     setParsed(null)
     setLoading(true)
     try {
-      const result = await api.parseOrder(selectedTable.id, aiText)
-      setParsed(result)
+      setParsed(await api.parseOrder(selectedTable.id, aiText))
     } catch (e) {
       setError(e.message)
     } finally {
@@ -143,44 +188,19 @@ export default function App() {
         method: payMethod,
         splitCount: splitCount > 1 ? splitCount : null,
       })
-      setOrder(updated)
-      await refreshTables()
       if (updated.status === 'PAID') {
-        setOrder(null)
-        setSelectedTable(null)
-        setView('tables')
+        navigate('/')
+      } else {
+        setOrder(updated)
+        await refreshTables()
       }
     } catch (e) {
       setError(e.message)
     }
   }
 
-  if (view === 'menu-admin') {
-    return <MenuAdmin onBack={() => { setView('tables'); refreshMenu() }} />
-  }
-
-  if (view === 'tables') {
-    return (
-      <div className="app">
-        <div className="header">
-          <h1>OrderUp POS</h1>
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-            <span className="muted">Smart café point of sale</span>
-            <button className="secondary" onClick={() => setView('menu-admin')}>Menu Setup</button>
-          </div>
-        </div>
-        {error && <p className="error">{error}</p>}
-        <div className="grid">
-          {tables.map(t => (
-            <div key={t.id} className={`card table-card ${t.status.toLowerCase()}`} onClick={() => openTable(t)}>
-              <h3>Table {t.tableNumber}</h3>
-              <p>{t.status}</p>
-              {t.activeOrderId && <p className="muted">Order #{t.activeOrderId}</p>}
-            </div>
-          ))}
-        </div>
-      </div>
-    )
+  if (pageLoading) {
+    return <div className="app"><p className="muted">Loading table…</p></div>
   }
 
   return (
@@ -237,10 +257,17 @@ export default function App() {
           <h3>Current Order</h3>
           {order?.items?.length ? order.items.map(line => (
             <div key={line.id} className="order-line">
-              <span>{line.quantity}x {line.menuItemName} {line.notes ? `(${line.notes})` : ''}</span>
-              <span>
+              <div className="order-line-left">
+                <span>{line.menuItemName} {line.notes ? `(${line.notes})` : ''}</span>
+                <div className="qty-controls">
+                  <button type="button" className="secondary qty-btn" onClick={() => changeQty(line.id, -1)}>−</button>
+                  <span className="qty-value">{line.quantity}</span>
+                  <button type="button" className="secondary qty-btn" onClick={() => changeQty(line.id, 1)}>+</button>
+                </div>
+              </div>
+              <span className="order-line-right">
                 {money(line.lineTotal)}
-                <button className="danger" style={{ marginLeft: '0.5rem' }} onClick={() => removeLine(line.id)}>×</button>
+                <button type="button" className="danger qty-btn" onClick={() => removeLine(line.id)}>×</button>
               </span>
             </div>
           )) : <p className="muted">No items yet — add food to start the order</p>}
@@ -279,5 +306,16 @@ export default function App() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<TablesPage />} />
+      <Route path="/tables/:tableId" element={<OrderPage />} />
+      <Route path="/menu-setup" element={<MenuAdmin />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
