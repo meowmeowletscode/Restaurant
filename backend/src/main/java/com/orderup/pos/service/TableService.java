@@ -37,7 +37,8 @@ public class TableService {
                 .findFirst()
                 .orElse(null);
 
-        Long activeOrderId = activeOrder != null ? activeOrder.getId() : null;
+        boolean hasItems = activeOrder != null && !activeOrder.getItems().isEmpty();
+        Long activeOrderId = hasItems ? activeOrder.getId() : null;
         TableStatus status = resolveStatus(table, activeOrder);
 
         return new TableDto(table.getId(), table.getTableNumber(), status, activeOrderId);

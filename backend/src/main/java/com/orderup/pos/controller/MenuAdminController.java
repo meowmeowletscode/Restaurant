@@ -3,6 +3,7 @@ package com.orderup.pos.controller;
 import com.orderup.pos.dto.*;
 import com.orderup.pos.service.MenuAdminService;
 import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -25,6 +26,17 @@ public class MenuAdminController {
     @PostMapping("/categories")
     public MenuCategoryDto createCategory(@Valid @RequestBody CreateCategoryRequest request) {
         return menuAdminService.createCategory(request);
+    }
+
+    @PutMapping("/categories/{id}")
+    public MenuCategoryDto updateCategory(@PathVariable Long id, @Valid @RequestBody UpdateCategoryRequest request) {
+        return menuAdminService.updateCategory(id, request);
+    }
+
+    @PostMapping("/categories/{id}/delete")
+    public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
+        menuAdminService.deleteCategory(id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/menu")

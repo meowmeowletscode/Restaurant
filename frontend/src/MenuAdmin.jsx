@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 
 function money(n) {
-  return `$${Number(n).toFixed(2)}`
+  return `RM ${Number(n).toFixed(2)}`
 }
 
 export default function MenuAdmin({ onBack }) {
@@ -72,6 +72,33 @@ export default function MenuAdmin({ onBack }) {
     }
   }
 
+  const saveCategory = async (category) => {
+    setError('')
+    try {
+      await api.updateCategory(category.id, { name: category.name })
+      await load()
+    } catch (err) {
+      setError(err.message)
+      await load()
+    }
+  }
+
+  const removeCategory = async (category) => {
+    const inUse = items.filter(i => i.categoryId === category.id).length
+    if (inUse > 0) {
+      setError(`Cannot delete "${category.name}" — ${inUse} menu item(s) still use this category`)
+      return
+    }
+    if (!confirm(`Delete category "${category.name}"?`)) return
+    setError('')
+    try {
+      await api.deleteCategory(category.id)
+      await load()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   return (
     <div className="app">
       <div className="header">
@@ -86,9 +113,17 @@ export default function MenuAdmin({ onBack }) {
       <div className="layout">
         <div className="card">
           <h3>Categories</h3>
-          <ul>
-            {categories.map(c => <li key={c.id}>{c.name}</li>)}
-          </ul>
+          {categories.map(c => (
+            <div key={c.id} className="menu-item">
+              <input
+                value={c.name}
+                onChange={e => setCategories(categories.map(cat => cat.id === c.id ? { ...cat, name: e.target.value } : cat))}
+                onBlur={() => saveCategory(c)}
+                style={{ flex: 1 }}
+              />
+              <button className="danger" onClick={() => removeCategory(c)} title="Delete category">×</button>
+            </div>
+          ))}
           <form onSubmit={addCategory} style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
             <input placeholder="New category (e.g. Mains)" value={newCategory} onChange={e => setNewCategory(e.target.value)} required />
             <button className="primary" type="submit">Add</button>

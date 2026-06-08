@@ -3,7 +3,7 @@ import { api } from './api'
 import MenuAdmin from './MenuAdmin.jsx'
 
 function money(n) {
-  return `$${Number(n).toFixed(2)}`
+  return `RM ${Number(n).toFixed(2)}`
 }
 
 export default function App() {
@@ -32,27 +32,48 @@ export default function App() {
     refreshMenu()
   }, [])
 
+  const ensureOrder = async () => {
+    if (order?.id) return order
+    const created = await api.openOrder(selectedTable.id)
+    setOrder(created)
+    return created
+  }
+
   const openTable = async (table) => {
     setError('')
     setSelectedTable(table)
+    setParsed(null)
     try {
-      let currentOrder
       if (table.activeOrderId) {
-        currentOrder = await api.getOrder(table.activeOrderId)
+        setOrder(await api.getOrder(table.activeOrderId))
       } else {
-        currentOrder = await api.openOrder(table.id)
-        await refreshTables()
+        setOrder(null)
       }
-      setOrder(currentOrder)
       setView('order')
     } catch (e) {
       setError(e.message)
     }
   }
 
+  const goBackToTables = async () => {
+    try {
+      if (order?.id && (!order.items || order.items.length === 0)) {
+        await api.cancelOrder(order.id)
+      }
+    } catch {
+      // ignore — order may already be gone
+    }
+    setOrder(null)
+    setSelectedTable(null)
+    setParsed(null)
+    setView('tables')
+    await refreshTables()
+  }
+
   const addMenuItem = async (item) => {
     try {
-      const updated = await api.addItems(order.id, [{ menuItemId: item.id, quantity: 1, notes: null }])
+      const current = await ensureOrder()
+      const updated = await api.addItems(current.id, [{ menuItemId: item.id, quantity: 1, notes: null }])
       setOrder(updated)
       await refreshTables()
     } catch (e) {
@@ -62,13 +83,20 @@ export default function App() {
 
   const removeLine = async (itemId) => {
     try {
-      setOrder(await api.removeItem(order.id, itemId))
+      const updated = await api.removeItem(order.id, itemId)
+      if (!updated) {
+        setOrder(null)
+      } else {
+        setOrder(updated)
+      }
+      await refreshTables()
     } catch (e) {
       setError(e.message)
     }
   }
 
   const sendToKitchen = async () => {
+    if (!order?.id) return
     try {
       setOrder(await api.updateStatus(order.id, 'SENT_TO_KITCHEN'))
     } catch (e) {
@@ -93,12 +121,13 @@ export default function App() {
   const confirmParsed = async () => {
     if (!parsed?.items?.length) return
     try {
+      const current = await ensureOrder()
       const items = parsed.items.map(i => ({
         menuItemId: i.menuItemId,
         quantity: i.quantity,
         notes: i.notes || null,
       }))
-      setOrder(await api.addItems(order.id, items))
+      setOrder(await api.addItems(current.id, items))
       setParsed(null)
       await refreshTables()
     } catch (e) {
@@ -107,6 +136,7 @@ export default function App() {
   }
 
   const pay = async () => {
+    if (!order?.id) return
     try {
       const updated = await api.pay(order.id, {
         amount: order.balanceDue,
@@ -116,9 +146,9 @@ export default function App() {
       setOrder(updated)
       await refreshTables()
       if (updated.status === 'PAID') {
-        setView('tables')
         setOrder(null)
         setSelectedTable(null)
+        setView('tables')
       }
     } catch (e) {
       setError(e.message)
@@ -157,10 +187,13 @@ export default function App() {
     <div className="app">
       <div className="header">
         <div>
-          <button className="secondary" onClick={() => { setView('tables'); refreshTables() }}>← Tables</button>
-          <h2 style={{ display: 'inline', marginLeft: '1rem' }}>Table {selectedTable?.tableNumber} · Order #{order?.id}</h2>
+          <button className="secondary" onClick={goBackToTables}>← Tables</button>
+          <h2 style={{ display: 'inline', marginLeft: '1rem' }}>
+            Table {selectedTable?.tableNumber}
+            {order?.id ? ` · Order #${order.id}` : ' · New order'}
+          </h2>
         </div>
-        <span className="muted">Status: {order?.status}</span>
+        <span className="muted">Status: {order?.status || 'OPEN'}</span>
       </div>
       {error && <p className="error">{error}</p>}
 
@@ -210,7 +243,7 @@ export default function App() {
                 <button className="danger" style={{ marginLeft: '0.5rem' }} onClick={() => removeLine(line.id)}>×</button>
               </span>
             </div>
-          )) : <p className="muted">No items yet</p>}
+          )) : <p className="muted">No items yet — add food to start the order</p>}
 
           <div className="totals">
             <div>Subtotal: {money(order?.subtotal || 0)}</div>
@@ -221,9 +254,11 @@ export default function App() {
             <div><strong>Balance: {money(order?.balanceDue || 0)}</strong></div>
           </div>
 
-          <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <button className="secondary" onClick={sendToKitchen}>Send to Kitchen</button>
-          </div>
+          {order?.items?.length > 0 && (
+            <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button className="secondary" onClick={sendToKitchen}>Send to Kitchen</button>
+            </div>
+          )}
 
           {order?.balanceDue > 0 && (
             <div style={{ marginTop: '1rem' }}>

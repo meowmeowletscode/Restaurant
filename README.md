@@ -70,6 +70,8 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 | POST | `/api/ai/parse-order` | AI natural-language parsing |
 | GET | `/api/admin/categories` | List menu categories |
 | POST | `/api/admin/categories` | Create category |
+| PUT | `/api/admin/categories/{id}` | Rename category |
+| DELETE | `/api/admin/categories/{id}` | Delete category (blocked if items use it) |
 | GET | `/api/admin/menu` | List all items (incl. hidden) |
 | POST | `/api/admin/menu` | Add item `{ name, price, categoryId }` |
 | PUT | `/api/admin/menu/{id}` | Update name, price, category, availability |
@@ -84,7 +86,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 # Add category
 Invoke-RestMethod -Method POST http://localhost:8080/api/admin/categories -ContentType "application/json" -Body '{"name":"Mains"}'
 
-# Add item ($12.50 under category id 2)
+# Add item (RM 12.50 under category id 2)
 Invoke-RestMethod -Method POST http://localhost:8080/api/admin/menu -ContentType "application/json" -Body '{"name":"Pasta Carbonara","price":12.50,"categoryId":2}'
 
 # Update price

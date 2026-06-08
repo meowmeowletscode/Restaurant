@@ -5,6 +5,7 @@ import com.orderup.pos.entity.OrderStatus;
 import com.orderup.pos.service.*;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -72,8 +73,15 @@ public class PosController {
     }
 
     @DeleteMapping("/orders/{orderId}/items/{itemId}")
-    public OrderDto removeItem(@PathVariable Long orderId, @PathVariable Long itemId) {
-        return orderService.removeItem(orderId, itemId);
+    public ResponseEntity<OrderDto> removeItem(@PathVariable Long orderId, @PathVariable Long itemId) {
+        OrderDto result = orderService.removeItem(orderId, itemId);
+        return result == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(result);
+    }
+
+    @DeleteMapping("/orders/{orderId}")
+    public ResponseEntity<Void> cancelOrder(@PathVariable Long orderId) {
+        orderService.cancelIfEmpty(orderId);
+        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/orders/{orderId}/status")

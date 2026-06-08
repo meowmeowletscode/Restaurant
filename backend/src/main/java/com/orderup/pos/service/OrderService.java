@@ -43,15 +43,20 @@ public class OrderService {
         DiningTable table = tableRepository.findById(tableId)
                 .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + tableId));
 
-        orderRepository.findFirstByTableIdAndStatusNotOrderByCreatedAtDesc(tableId, OrderStatus.PAID)
-                .ifPresent(o -> {
-                    throw new BadRequestException("Table already has an active order");
-                });
+        var existing = orderRepository.findFirstByTableIdAndStatusNotOrderByCreatedAtDesc(tableId, OrderStatus.PAID);
+        if (existing.isPresent()) {
+            Order existingOrder = orderRepository.findByIdWithDetails(existing.get().getId()).orElseThrow();
+            if (!existingOrder.getItems().isEmpty()) {
+                throw new BadRequestException("Table already has an active order");
+            }
+            return billCalculator.toDto(existingOrder);
+        }
 
         Order order = Order.builder()
                 .table(table)
                 .status(OrderStatus.OPEN)
                 .build();
+        table.setStatus(TableStatus.FREE);
         orderRepository.save(order);
         return billCalculator.toDto(orderRepository.findByIdWithDetails(order.getId()).orElseThrow());
     }
@@ -99,8 +104,26 @@ public class OrderService {
             throw new ResourceNotFoundException("Order item not found: " + itemId);
         }
         order.setUpdatedAt(Instant.now());
+        if (order.getItems().isEmpty()) {
+            cancelEmptyOrder(order);
+            return null;
+        }
         syncTableStatus(order);
         return billCalculator.toDto(order);
+    }
+
+    public void cancelIfEmpty(Long orderId) {
+        Order order = orderRepository.findByIdWithDetails(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+        if (!order.getItems().isEmpty()) {
+            throw new BadRequestException("Cannot cancel an order that has items");
+        }
+        cancelEmptyOrder(order);
+    }
+
+    private void cancelEmptyOrder(Order order) {
+        order.getTable().setStatus(TableStatus.FREE);
+        orderRepository.delete(order);
     }
 
     private void syncTableStatus(Order order) {

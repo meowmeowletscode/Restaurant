@@ -41,6 +41,33 @@ public class MenuAdminService {
         return new MenuCategoryDto(saved.getId(), saved.getName());
     }
 
+    public MenuCategoryDto updateCategory(Long id, UpdateCategoryRequest request) {
+        MenuCategory category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + id));
+
+        String name = request.name().trim();
+        categoryRepository.findByNameIgnoreCase(name)
+                .filter(c -> !c.getId().equals(id))
+                .ifPresent(c -> { throw new BadRequestException("Category already exists: " + name); });
+
+        category.setName(name);
+        return new MenuCategoryDto(category.getId(), categoryRepository.save(category).getName());
+    }
+
+    public void deleteCategory(Long id) {
+        MenuCategory category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + id));
+
+        long itemCount = menuItemRepository.countByCategoryId(id);
+        if (itemCount > 0) {
+            throw new BadRequestException(
+                    "Cannot delete \"" + category.getName() + "\" — " + itemCount + " menu item(s) still use this category"
+            );
+        }
+
+        categoryRepository.delete(category);
+    }
+
     @Transactional(readOnly = true)
     public List<AdminMenuItemDto> listAllItems() {
         return menuItemRepository.findAllByOrderByNameAsc().stream()

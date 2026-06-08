@@ -32,4 +32,6 @@ if (-not $mvn) {
     exit 1
 }
 
-& $mvn spring-boot:run
+& $mvn -q -DskipTests clean package
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+java -jar target\pos-backend-1.0.0.jar
