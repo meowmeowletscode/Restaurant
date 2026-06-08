@@ -52,7 +52,6 @@ public class OrderService {
                 .table(table)
                 .status(OrderStatus.OPEN)
                 .build();
-        table.setStatus(TableStatus.OCCUPIED);
         orderRepository.save(order);
         return billCalculator.toDto(orderRepository.findByIdWithDetails(order.getId()).orElseThrow());
     }
@@ -78,6 +77,7 @@ public class OrderService {
         }
 
         order.setUpdatedAt(Instant.now());
+        syncTableStatus(order);
         return billCalculator.toDto(orderRepository.findByIdWithDetails(orderId).orElseThrow());
     }
 
@@ -86,11 +86,7 @@ public class OrderService {
         order.setStatus(status);
         order.setUpdatedAt(Instant.now());
 
-        if (status == OrderStatus.PAID) {
-            order.getTable().setStatus(TableStatus.FREE);
-        } else if (status == OrderStatus.SENT_TO_KITCHEN || status == OrderStatus.SERVED) {
-            order.getTable().setStatus(TableStatus.OCCUPIED);
-        }
+        syncTableStatus(order);
         return billCalculator.toDto(order);
     }
 
@@ -103,7 +99,19 @@ public class OrderService {
             throw new ResourceNotFoundException("Order item not found: " + itemId);
         }
         order.setUpdatedAt(Instant.now());
+        syncTableStatus(order);
         return billCalculator.toDto(order);
+    }
+
+    private void syncTableStatus(Order order) {
+        DiningTable table = order.getTable();
+        if (order.getStatus() == OrderStatus.PAID) {
+            table.setStatus(TableStatus.FREE);
+        } else if (order.getItems().isEmpty()) {
+            table.setStatus(TableStatus.FREE);
+        } else if (table.getStatus() != TableStatus.PAYING) {
+            table.setStatus(TableStatus.OCCUPIED);
+        }
     }
 
     private Order findOrderWithDetails(Long orderId) {

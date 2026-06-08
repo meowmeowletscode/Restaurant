@@ -22,9 +22,8 @@ A lightweight Point of Sale system for a modern café/restaurant, built for a ti
 
 ```bash
 cd backend
-# Set your OpenAI key for the AI feature
-set OPENAI_API_KEY=sk-your-key-here   # Windows CMD
-# $env:OPENAI_API_KEY="sk-..."       # PowerShell
+# Set your OpenAI API key — copy backend/.env.example to backend/.env
+# Get key at: https://platform.openai.com/api-keys
 
 mvn spring-boot:run
 ```
@@ -53,7 +52,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `OPENAI_API_KEY` | For AI feature | OpenAI API key |
+| `OPENAI_API_KEY` | For AI feature | OpenAI API key from platform.openai.com |
 | `SPRING_PROFILES_ACTIVE=mysql` | Optional | Switch from H2 to MySQL |
 
 ## API overview

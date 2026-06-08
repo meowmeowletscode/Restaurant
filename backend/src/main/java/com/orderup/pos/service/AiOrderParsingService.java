@@ -8,7 +8,8 @@ import com.orderup.pos.entity.MenuItem;
 import com.orderup.pos.exception.BadRequestException;
 import com.orderup.pos.repository.MenuItemRepository;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.*;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -59,7 +60,9 @@ public class AiOrderParsingService {
         String userPrompt = "Menu (id|name):\n" + menuContext + "\n\nOrder:\n" + freeText;
 
         if (apiKey == null || apiKey.isBlank()) {
-            throw new BadRequestException("OPENAI_API_KEY not configured. Set app.ai.api-key in application.properties or env.");
+            throw new BadRequestException(
+                    "OPENAI_API_KEY not configured. Set it in backend/.env or application-local.properties"
+            );
         }
 
         Map<String, Object> body = Map.of(

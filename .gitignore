@@ -4,5 +4,6 @@ dist/
 .idea/
 *.iml
 .env
+backend/.env
 .DS_Store
 **/application-local.properties

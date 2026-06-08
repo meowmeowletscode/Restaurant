@@ -4,6 +4,7 @@ import com.orderup.pos.dto.*;
 import com.orderup.pos.entity.OrderStatus;
 import com.orderup.pos.service.*;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -34,8 +35,15 @@ public class PosController {
     }
 
     @GetMapping("/health")
-    public Map<String, String> health() {
-        return Map.of("status", "ok", "service", "OrderUp POS");
+    public Map<String, Object> health(
+            @Value("${app.ai.api-key:}") String aiApiKey
+    ) {
+        boolean aiReady = aiApiKey != null && !aiApiKey.isBlank();
+        return Map.of(
+                "status", "ok",
+                "service", "OrderUp POS",
+                "aiConfigured", aiReady
+        );
     }
 
     @GetMapping("/tables")

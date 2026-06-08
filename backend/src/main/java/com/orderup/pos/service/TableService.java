@@ -2,7 +2,9 @@ package com.orderup.pos.service;
 
 import com.orderup.pos.dto.TableDto;
 import com.orderup.pos.entity.DiningTable;
+import com.orderup.pos.entity.Order;
 import com.orderup.pos.entity.OrderStatus;
+import com.orderup.pos.entity.TableStatus;
 import com.orderup.pos.repository.DiningTableRepository;
 import com.orderup.pos.repository.OrderRepository;
 import org.springframework.stereotype.Service;
@@ -29,10 +31,31 @@ public class TableService {
     }
 
     private TableDto toDto(DiningTable table) {
-        Long activeOrderId = orderRepository
-                .findFirstByTableIdAndStatusNotOrderByCreatedAtDesc(table.getId(), OrderStatus.PAID)
-                .map(o -> o.getId())
+        Order activeOrder = orderRepository
+                .findActiveOrdersForTable(table.getId(), OrderStatus.PAID)
+                .stream()
+                .findFirst()
                 .orElse(null);
-        return new TableDto(table.getId(), table.getTableNumber(), table.getStatus(), activeOrderId);
+
+        Long activeOrderId = activeOrder != null ? activeOrder.getId() : null;
+        TableStatus status = resolveStatus(table, activeOrder);
+
+        return new TableDto(table.getId(), table.getTableNumber(), status, activeOrderId);
+    }
+
+    private TableStatus resolveStatus(DiningTable table, Order activeOrder) {
+        if (activeOrder == null) {
+            return TableStatus.FREE;
+        }
+        if (activeOrder.getStatus() == OrderStatus.PAID) {
+            return TableStatus.FREE;
+        }
+        if (activeOrder.getItems().isEmpty()) {
+            return TableStatus.FREE;
+        }
+        if (table.getStatus() == TableStatus.PAYING) {
+            return TableStatus.PAYING;
+        }
+        return TableStatus.OCCUPIED;
     }
 }
