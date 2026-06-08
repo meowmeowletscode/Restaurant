@@ -1,0 +1,4 @@
+# Copy this file to application-local.properties and paste your OpenAI API key.
+# application-local.properties is gitignored — safe for local secrets.
+
+app.ai.api-key=sk-your-openai-api-key-here
